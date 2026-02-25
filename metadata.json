@@ -1,0 +1,5 @@
+{
+  "name": "MedCard Health System",
+  "description": "A professional medical record management system integrated with a simulated chip-card interface for doctors and a comprehensive health portal for patients.",
+  "requestFramePermissions": []
+}
