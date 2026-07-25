@@ -19,9 +19,22 @@ import {
   Thermometer,
   Printer,
   Edit3,
-  Trash2
+  Trash2,
+  Bell,
+  Globe,
+  Moon,
+  Sun,
+  Phone,
+  Syringe,
+  Droplets,
+  Utensils,
+  ChevronLeft,
+  Heart,
+  ShieldAlert
 } from 'lucide-react';
-import { Patient, MedicalRecord, Prescription, Appointment } from './types';
+import { Patient, MedicalRecord, Prescription, Appointment, Notification } from './types';
+import { translations } from './translations';
+import { resourcesData } from './resourcesData';
 
 // --- Components ---
 
@@ -48,11 +61,13 @@ const Badge = ({ children, variant = 'default' }: { children: React.ReactNode, v
 // --- Views ---
 
 const DoctorTerminal = () => {
+  const [lang, setLang] = useState<'en' | 'bn'>('en');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [cardId, setCardId] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'prescribe' | 'schedule'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'prescribe' | 'schedule' | 'resources'>('overview');
   const [showLabForm, setShowLabForm] = useState(false);
   const [showRecordForm, setShowRecordForm] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -60,6 +75,47 @@ const DoctorTerminal = () => {
   const [filterEndDate, setFilterEndDate] = useState<string>('');
   const [editingLabReport, setEditingLabReport] = useState<any | null>(null);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [allPatients, setAllPatients] = useState<{id: string, name: string}[]>([]);
+  const [selectedFirstAid, setSelectedFirstAid] = useState<number | null>(null);
+
+  const t = translations[lang];
+
+  useEffect(() => {
+    fetchNotifications();
+    fetchAllPatients();
+  }, []);
+
+  const fetchNotifications = async () => {
+    try {
+      const res = await fetch('/api/notifications/doctor');
+      const data = await res.json();
+      setNotifications(data);
+    } catch (err) {
+      console.error("Failed to fetch notifications", err);
+    }
+  };
+
+  const fetchAllPatients = async () => {
+    try {
+      const res = await fetch('/api/patients');
+      const data = await res.json();
+      setAllPatients(data);
+    } catch (err) {
+      console.error("Failed to fetch patients", err);
+    }
+  };
+
+  const markNotificationsRead = async () => {
+    try {
+      await fetch('/api/notifications/doctor/read', { method: 'POST' });
+      setNotifications(notifications.map(n => ({ ...n, is_read: 1 })));
+    } catch (err) {
+      console.error("Failed to mark notifications as read", err);
+    }
+  };
 
   const loadCard = async (id: string) => {
     setLoading(true);
@@ -278,49 +334,199 @@ const DoctorTerminal = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0F172A] text-slate-300 font-mono p-4 md:p-8">
+    <div className={`min-h-screen transition-colors duration-300 font-sans p-4 md:p-8 ${
+      theme === 'dark' ? 'bg-[#0F172A] text-slate-300' : 'bg-slate-50 text-slate-700'
+    }`}>
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8 border-b border-slate-800 pb-4">
+        <div className={`flex items-center justify-between mb-8 border-b pb-4 ${
+          theme === 'dark' ? 'border-slate-800' : 'border-slate-200'
+        }`}>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-600 rounded flex items-center justify-center text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]">
               <Stethoscope size={24} />
             </div>
             <div>
-              <h1 className="text-white font-bold tracking-tighter text-xl">MED-CORE TERMINAL v4.0</h1>
-              <p className="text-[10px] text-slate-500 uppercase tracking-[0.2em]">Secure Medical Interface // Auth: Dr. Sarah Wilson</p>
+              <h1 className={`font-bold tracking-tighter text-xl ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>
+                {t.terminal_title}
+              </h1>
+              <p className="text-[10px] text-slate-500 uppercase tracking-[0.2em]">{t.auth_doctor}</p>
             </div>
           </div>
-          <div className="text-right hidden md:block">
-            <p className="text-[10px] text-slate-500 uppercase">System Status</p>
-            <p className="text-emerald-500 text-xs flex items-center justify-end gap-1">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> ONLINE
-            </p>
+          
+          <div className="flex items-center gap-4">
+            {/* Language Switcher */}
+            <button 
+              onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
+              className={`p-2 rounded-lg transition-colors flex items-center gap-2 text-xs font-bold uppercase ${
+                theme === 'dark' ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-200 text-slate-600'
+              }`}
+            >
+              <Globe size={16} />
+              {lang === 'en' ? 'বাংলা' : 'English'}
+            </button>
+
+            {/* Theme Switcher */}
+            <button 
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className={`p-2 rounded-lg transition-colors ${
+                theme === 'dark' ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-200 text-slate-600'
+              }`}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+
+            {/* Notifications */}
+            <div className="relative">
+              <button 
+                onClick={() => {
+                  setShowNotifications(!showNotifications);
+                  if (!showNotifications) markNotificationsRead();
+                }}
+                className={`p-2 rounded-lg transition-colors relative ${
+                  theme === 'dark' ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-200 text-slate-600'
+                }`}
+              >
+                <Bell size={18} />
+                {notifications.some(n => !n.is_read) && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full border-2 border-[#0F172A]" />
+                )}
+              </button>
+
+              <AnimatePresence>
+                {showNotifications && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    className={`absolute right-0 mt-2 w-80 rounded-xl border shadow-2xl z-50 overflow-hidden ${
+                      theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div className={`p-4 border-b flex justify-between items-center ${
+                      theme === 'dark' ? 'border-slate-800' : 'border-slate-100'
+                    }`}>
+                      <h5 className={`text-xs font-bold uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white' : 'text-slate-900'
+                      }`}>{t.notifications}</h5>
+                      <button onClick={() => setShowNotifications(false)} className="text-slate-500 hover:text-slate-300">
+                        <Plus size={14} className="rotate-45" />
+                      </button>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto">
+                      {notifications.length > 0 ? (
+                        notifications.map(n => (
+                          <div key={n.id} className={`p-4 border-b last:border-0 ${
+                            theme === 'dark' ? 'border-slate-800 hover:bg-slate-800/50' : 'border-slate-50 hover:bg-slate-50'
+                          }`}>
+                            <div className="flex justify-between items-start mb-1">
+                              <p className={`text-xs font-bold ${theme === 'dark' ? 'text-slate-200' : 'text-slate-800'}`}>{n.title}</p>
+                              {!n.is_read && <span className="w-1.5 h-1.5 bg-blue-500 rounded-full" />}
+                            </div>
+                            <p className="text-[10px] text-slate-500 mb-2">{n.message}</p>
+                            <p className="text-[8px] text-slate-600 uppercase">{new Date(n.created_at).toLocaleString()}</p>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="p-8 text-center">
+                          <p className="text-xs text-slate-500 uppercase tracking-widest">{t.no_notifications}</p>
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <div className="text-right hidden md:block">
+              <p className="text-[10px] text-slate-500 uppercase">{t.system_online}</p>
+              <p className="text-emerald-500 text-xs flex items-center justify-end gap-1">
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> {t.system_online}
+              </p>
+            </div>
           </div>
         </div>
 
         {!patient ? (
           <div className="flex flex-col items-center justify-center py-20">
+            {/* Search Bar for Patients */}
+            <div className="w-full max-w-md mb-8 relative">
+              <div className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${
+                theme === 'dark' ? 'bg-slate-900 border-slate-800 focus-within:border-blue-500' : 'bg-white border-slate-200 focus-within:border-blue-500 shadow-sm'
+              }`}>
+                <Search size={18} className="text-slate-500" />
+                <input 
+                  type="text"
+                  placeholder={t.search_patients}
+                  className={`bg-transparent border-none focus:outline-none text-sm w-full ${
+                    theme === 'dark' ? 'text-white' : 'text-slate-900'
+                  }`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              
+              <AnimatePresence>
+                {searchQuery && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 5 }}
+                    className={`absolute top-full left-0 right-0 mt-2 rounded-xl border shadow-2xl z-40 overflow-hidden ${
+                      theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    {allPatients.filter(p => 
+                      p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                      p.id.toLowerCase().includes(searchQuery.toLowerCase())
+                    ).map(p => (
+                      <button 
+                        key={p.id}
+                        onClick={() => {
+                          loadCard(p.id);
+                          setSearchQuery('');
+                        }}
+                        className={`w-full text-left p-4 border-b last:border-0 transition-colors ${
+                          theme === 'dark' ? 'border-slate-800 hover:bg-slate-800 text-slate-300' : 'border-slate-50 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <p className="text-sm font-bold">{p.name}</p>
+                        <p className="text-[10px] uppercase text-slate-500">{p.id}</p>
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="w-full max-w-md bg-slate-900 border border-slate-800 p-8 rounded-xl shadow-2xl"
+              className={`w-full max-w-md border p-8 rounded-xl shadow-2xl ${
+                theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+              }`}
             >
               <div className="flex justify-center mb-6">
-                <div className="w-16 h-20 border-2 border-dashed border-slate-700 rounded-lg flex items-center justify-center relative overflow-hidden group">
-                  <CreditCard className="text-slate-700 group-hover:text-blue-500 transition-colors" size={32} />
+                <div className={`w-16 h-20 border-2 border-dashed rounded-lg flex items-center justify-center relative overflow-hidden group ${
+                  theme === 'dark' ? 'border-slate-700' : 'border-slate-200'
+                }`}>
+                  <CreditCard className={`transition-colors ${
+                    theme === 'dark' ? 'text-slate-700 group-hover:text-blue-500' : 'text-slate-300 group-hover:text-blue-500'
+                  }`} size={32} />
                   <div className="absolute inset-0 bg-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               </div>
-              <h2 className="text-center text-white mb-2">INSERT MEDICAL CARD</h2>
-              <p className="text-center text-slate-500 text-xs mb-8">Please enter the card ID or scan the patient's NFC chip</p>
+              <h2 className={`text-center mb-2 font-bold ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>{t.insert_card}</h2>
+              <p className="text-center text-slate-500 text-xs mb-8">{t.insert_card_desc}</p>
               
               <div className="space-y-4">
                 <div className="relative">
                   <input 
                     type="text" 
                     placeholder="MC-XXXX-X"
-                    className="w-full bg-slate-950 border border-slate-800 rounded px-4 py-3 text-blue-400 focus:outline-none focus:border-blue-500 transition-colors uppercase tracking-widest text-center"
+                    className={`w-full border rounded px-4 py-3 focus:outline-none transition-colors uppercase tracking-widest text-center ${
+                      theme === 'dark' ? 'bg-slate-950 border-slate-800 text-blue-400 focus:border-blue-500' : 'bg-slate-50 border-slate-200 text-blue-600 focus:border-blue-500'
+                    }`}
                     value={cardId}
                     onChange={(e) => setCardId(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && loadCard(cardId)}
@@ -332,7 +538,7 @@ const DoctorTerminal = () => {
                   disabled={loading || !cardId}
                   className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-600 text-white py-3 rounded font-bold transition-all active:scale-[0.98]"
                 >
-                  INITIALIZE SCAN
+                  {t.initialize_scan}
                 </button>
                 {error && (
                   <div className="flex items-center gap-2 text-rose-500 text-xs mt-4 bg-rose-500/10 p-3 rounded border border-rose-500/20">
@@ -342,8 +548,8 @@ const DoctorTerminal = () => {
                 )}
               </div>
               
-              <div className="mt-8 pt-6 border-t border-slate-800">
-                <p className="text-[9px] text-slate-600 uppercase text-center">Demo Cards: MC-8829-X, MC-4412-Y</p>
+              <div className={`mt-8 pt-6 border-t ${theme === 'dark' ? 'border-slate-800' : 'border-slate-100'}`}>
+                <p className="text-[9px] text-slate-600 uppercase text-center">{t.demo_cards}: MC-8829-X, MC-4412-Y</p>
               </div>
             </motion.div>
           </div>
@@ -351,34 +557,38 @@ const DoctorTerminal = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Sidebar Info */}
             <div className="lg:col-span-3 space-y-6">
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+              <div className={`border rounded-xl p-5 ${
+                theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+              }`}>
                 <div className="flex items-center gap-4 mb-6">
-                  <div className="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center text-blue-400 border border-slate-700">
+                  <div className={`w-12 h-12 rounded-full flex items-center justify-center text-blue-400 border ${
+                    theme === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}>
                     <User size={24} />
                   </div>
                   <div>
-                    <h3 className="text-white font-bold leading-none mb-1">{patient.name}</h3>
-                    <p className="text-[10px] text-slate-500 uppercase">ID: {patient.id}</p>
+                    <h3 className={`font-bold leading-none mb-1 ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>{patient.name}</h3>
+                    <p className="text-[10px] text-slate-500 uppercase">{t.patient_id}: {patient.id}</p>
                   </div>
                 </div>
                 
                 <div className="space-y-4 text-xs">
-                  <div className="flex justify-between border-b border-slate-800 pb-2">
-                    <span className="text-slate-500 uppercase">DOB</span>
-                    <span className="text-slate-300">{patient.dob}</span>
+                  <div className={`flex justify-between border-b pb-2 ${theme === 'dark' ? 'border-slate-800' : 'border-slate-100'}`}>
+                    <span className="text-slate-500 uppercase">{t.dob}</span>
+                    <span className={theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}>{patient.dob}</span>
                   </div>
-                  <div className="flex justify-between border-b border-slate-800 pb-2">
-                    <span className="text-slate-500 uppercase">Blood</span>
+                  <div className={`flex justify-between border-b pb-2 ${theme === 'dark' ? 'border-slate-800' : 'border-slate-100'}`}>
+                    <span className="text-slate-500 uppercase">{t.blood}</span>
                     <span className="text-rose-400 font-bold">{patient.blood_type}</span>
                   </div>
-                  <div className="flex justify-between border-b border-slate-800 pb-2">
-                    <span className="text-slate-500 uppercase">Insurance</span>
+                  <div className={`flex justify-between border-b pb-2 ${theme === 'dark' ? 'border-slate-800' : 'border-slate-100'}`}>
+                    <span className="text-slate-500 uppercase">{t.insurance}</span>
                     <span className="text-emerald-400">{patient.insurance_status}</span>
                   </div>
                 </div>
 
                 <div className="mt-6">
-                  <p className="text-[10px] text-slate-500 uppercase mb-2">Allergies</p>
+                  <p className="text-[10px] text-slate-500 uppercase mb-2">{t.allergies}</p>
                   <div className="flex flex-wrap gap-2">
                     {patient.allergies.split(',').map((a, i) => (
                       <span key={i} className="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-2 py-0.5 rounded text-[9px] uppercase">
@@ -387,6 +597,15 @@ const DoctorTerminal = () => {
                     ))}
                   </div>
                 </div>
+
+                <button 
+                  onClick={() => setPatient(null)}
+                  className={`w-full mt-8 flex items-center justify-center gap-2 py-2 rounded-lg text-[10px] font-bold uppercase transition-all border ${
+                    theme === 'dark' ? 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <LogOut size={14} /> {lang === 'en' ? 'Logout Patient' : 'রোগী লগআউট'}
+                </button>
               </div>
 
               <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
@@ -418,10 +637,11 @@ const DoctorTerminal = () => {
               {/* Tabs */}
               <div className="flex gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 overflow-x-auto">
                 {[
-                  { id: 'overview', label: 'Overview', icon: Activity },
-                  { id: 'history', label: 'History', icon: FileText },
-                  { id: 'prescribe', label: 'Prescribe', icon: Pill },
-                  { id: 'schedule', label: 'Schedule', icon: Calendar },
+                  { id: 'overview', label: t.overview, icon: Activity },
+                  { id: 'history', label: t.history, icon: FileText },
+                  { id: 'prescribe', label: t.prescribe, icon: Pill },
+                  { id: 'schedule', label: t.schedule, icon: Calendar },
+                  { id: 'resources', label: t.resources, icon: Phone },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1122,6 +1342,451 @@ const DoctorTerminal = () => {
                             <p className="text-slate-500 text-xs uppercase tracking-widest">No appointments scheduled</p>
                           </div>
                         )}
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {activeTab === 'resources' && (
+                  <motion.div 
+                    key="resources"
+                    initial={{ opacity: 0, x: 10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    className="space-y-6"
+                  >
+                    {/* Emergency Contacts Section */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <div className={`md:col-span-1 border rounded-2xl p-6 flex flex-col justify-between ${
+                        theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+                      }`}>
+                        <div>
+                          <h4 className={`text-xs font-bold mb-4 uppercase tracking-wider flex items-center gap-2 ${
+                            theme === 'dark' ? 'text-slate-400' : 'text-slate-600'
+                          }`}>
+                            <Phone size={14} className="text-rose-500 animate-pulse" /> {t.emergency_contacts}
+                          </h4>
+                          <div className="space-y-3">
+                            {resourcesData[lang].emergency_numbers.map((item, i) => (
+                              <div key={i} className={`flex justify-between items-center p-3 rounded-xl transition-all ${
+                                theme === 'dark' ? 'bg-slate-950 border border-slate-800/60 hover:border-rose-500/30' : 'bg-slate-50 border border-slate-100 hover:border-rose-500/20'
+                              }`}>
+                                <span className={`text-xs font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>{item.name}</span>
+                                <a href={`tel:${item.number}`} className="text-rose-500 font-mono font-bold text-xs hover:underline bg-rose-500/10 px-2.5 py-1 rounded-lg transition-all">{item.number}</a>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div className={`mt-4 p-3 rounded-xl text-[10px] border leading-relaxed ${
+                          theme === 'dark' ? 'bg-slate-950/40 border-slate-800 text-slate-500' : 'bg-slate-50/40 border-slate-100 text-slate-600'
+                        }`}>
+                          ℹ️ {lang === 'bn' ? 'জরুরি প্রয়োজনে দ্রুত কল করতে নম্বরে ক্লিক করুন। সেবাটি ২৪ ঘণ্টা খোলা থাকে।' : 'Click on any number to make an instant emergency call. Available 24/7.'}
+                        </div>
+                      </div>
+
+                      {/* Dengue & Malaria Visual Infographic Hub */}
+                      <div className={`md:col-span-2 border rounded-2xl p-6 ${
+                        theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+                      }`}>
+                        <div className="flex justify-between items-start mb-4">
+                          <h4 className={`text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
+                            theme === 'dark' ? 'text-white' : 'text-slate-900'
+                          }`}>
+                            <Droplets size={14} className="text-rose-500" /> {t.dengue_malaria_alert}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/20 animate-pulse">
+                            {lang === 'bn' ? 'মৌসুমি সতর্কতা' : 'Seasonal Alert'}
+                          </span>
+                        </div>
+
+                        {/* Visual Header */}
+                        <div className="relative rounded-xl overflow-hidden mb-5 aspect-[21/9] max-h-40 border border-slate-800/10">
+                          <img 
+                            src="https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?auto=format&fit=crop&w=1200&q=80" 
+                            alt="Dengue Research Laboratory" 
+                            className="w-full h-full object-cover filter brightness-[0.7] saturate-[1.2]"
+                            referrerPolicy="no-referrer"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent flex flex-col justify-end p-4">
+                            <span className="text-[10px] uppercase font-bold text-rose-400 tracking-wider">
+                              {lang === 'bn' ? 'ঢাকার ডেঙ্গু সিজন গাইড' : 'Dhaka Dengue Season Guidelines'}
+                            </span>
+                            <h5 className="text-white text-sm font-bold mt-1">
+                              {lang === 'bn' ? 'জ্বর হলে দ্রুত পরীক্ষা ও সচেতনতা জীবন বাঁচায়' : 'Early Testing and Mosquito Control Saves Lives'}
+                            </h5>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {/* Symptoms Card */}
+                          <div className={`p-4 rounded-xl border relative overflow-hidden ${
+                            theme === 'dark' ? 'bg-slate-950 border-slate-800/80' : 'bg-rose-50/20 border-rose-100'
+                          }`}>
+                            <div className="absolute top-2 right-2 text-rose-500/10"><ShieldAlert size={40} /></div>
+                            <h5 className="text-xs font-bold mb-3 uppercase text-rose-500 flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span> {t.symptoms}
+                            </h5>
+                            <div className="space-y-2">
+                              {resourcesData[lang].dengue_malaria.symptoms.map((s, i) => (
+                                <div key={i} className="flex items-center gap-1.5">
+                                  <div className="w-1 h-1 rounded-full bg-rose-400"></div>
+                                  <span className={`text-[10px] font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>{s}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Prevention Card */}
+                          <div className={`p-4 rounded-xl border relative overflow-hidden ${
+                            theme === 'dark' ? 'bg-slate-950 border-slate-800/80' : 'bg-emerald-50/20 border-emerald-100'
+                          }`}>
+                            <div className="absolute top-2 right-2 text-emerald-500/10"><ShieldCheck size={40} /></div>
+                            <h5 className="text-xs font-bold mb-3 uppercase text-emerald-500 flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> {t.prevention}
+                            </h5>
+                            <div className="space-y-2">
+                              {resourcesData[lang].dengue_malaria.prevention.map((s, i) => (
+                                <div key={i} className="flex items-start gap-1.5">
+                                  <CheckCircle2 size={10} className="text-emerald-500 shrink-0 mt-0.5" />
+                                  <span className={`text-[10px] font-medium leading-tight ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>{s}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* NS1 Test & Hydration Card */}
+                          <div className={`p-4 rounded-xl border relative overflow-hidden ${
+                            theme === 'dark' ? 'bg-slate-950 border-slate-800/80' : 'bg-blue-50/20 border-blue-100'
+                          }`}>
+                            <div className="absolute top-2 right-2 text-blue-500/10"><Activity size={40} /></div>
+                            <h5 className="text-xs font-bold mb-3 uppercase text-blue-500 flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span> {t.management}
+                            </h5>
+                            <div className="space-y-2">
+                              {resourcesData[lang].dengue_malaria.management.map((s, i) => (
+                                <div key={i} className="flex items-start gap-1.5">
+                                  <span className="text-blue-500 text-[10px] font-bold mt-0.5">•</span>
+                                  <span className={`text-[10px] font-medium leading-tight ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>{s}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Interactive First Aid Infographics */}
+                    <div className={`border rounded-2xl p-6 ${
+                      theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+                    }`}>
+                      <div className="flex justify-between items-center mb-6">
+                        <div>
+                          <h4 className={`text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
+                            theme === 'dark' ? 'text-white' : 'text-slate-900'
+                          }`}>
+                            <Activity size={14} className="text-emerald-500" /> {t.first_aid_guide}
+                          </h4>
+                          <p className={`text-[10px] mt-1 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {lang === 'bn' ? 'জরুরি চিকিৎসায় ছবিসহ ধাপে ধাপে নির্দেশনা' : 'Visual step-by-step instructions for medical emergencies'}
+                          </p>
+                        </div>
+                        {selectedFirstAid !== null && (
+                          <button 
+                            onClick={() => setSelectedFirstAid(null)}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                              theme === 'dark' 
+                                ? 'bg-slate-850 hover:bg-slate-800 border-slate-800 text-slate-300' 
+                                : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                            }`}
+                          >
+                            <ChevronLeft size={14} /> {lang === 'bn' ? 'সকল তালিকা' : 'All Guides'}
+                          </button>
+                        )}
+                      </div>
+
+                      <AnimatePresence mode="wait">
+                        {selectedFirstAid === null ? (
+                          /* Infographic Grid Mode */
+                          <motion.div 
+                            key="grid"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -10 }}
+                            className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
+                          >
+                            {resourcesData[lang].first_aid.map((item, i) => {
+                              // Define custom visual configurations for each emergency
+                              const visuals: Record<number, { img: string, gradient: string, color: string, desc: string }> = {
+                                0: { 
+                                  img: "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=400&q=80", 
+                                  gradient: "from-amber-500/10 to-amber-500/0 hover:border-amber-500/45", 
+                                  color: "text-amber-500",
+                                  desc: lang === 'bn' ? 'কেটে যাওয়া অংশে ড্রেসিং' : 'Minor cuts & abrasions'
+                                },
+                                1: { 
+                                  img: "https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=400&q=80", 
+                                  gradient: "from-rose-500/10 to-rose-500/0 hover:border-rose-500/45", 
+                                  color: "text-rose-500",
+                                  desc: lang === 'bn' ? 'পোড়া অংশ ঠাণ্ডা করা' : 'Thermal & chemical burns'
+                                },
+                                2: { 
+                                  img: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=400&q=80", 
+                                  gradient: "from-blue-500/10 to-blue-500/0 hover:border-blue-500/45", 
+                                  color: "text-blue-500",
+                                  desc: lang === 'bn' ? 'শ্বাসরোধ বা চোকিং সমাধান' : 'Choking & airway clearance'
+                                },
+                                3: { 
+                                  img: "https://images.unsplash.com/photo-1504813184591-015556c5c47d?auto=format&fit=crop&w=400&q=80", 
+                                  gradient: "from-emerald-500/10 to-emerald-500/0 hover:border-emerald-500/45", 
+                                  color: "text-emerald-500",
+                                  desc: lang === 'bn' ? 'সাপ কাটলে নিরাপদ পদক্ষেপ' : 'Snake bite stabilization'
+                                },
+                                4: { 
+                                  img: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=400&q=80", 
+                                  gradient: "from-sky-500/10 to-sky-500/0 hover:border-sky-500/45", 
+                                  color: "text-sky-500",
+                                  desc: lang === 'bn' ? 'পানিতে ডোবা রোগীকে বাঁচানো' : 'Drowning resuscitation'
+                                },
+                                5: { 
+                                  img: "https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?auto=format&fit=crop&w=400&q=80", 
+                                  gradient: "from-purple-500/10 to-purple-500/0 hover:border-purple-500/45", 
+                                  color: "text-purple-500",
+                                  desc: lang === 'bn' ? 'বৈদ্যুতিক আঘাত ও হার্ট অ্যাটাক' : 'Electric shock treatment'
+                                }
+                              };
+                              const v = visuals[i] || visuals[0];
+
+                              return (
+                                <div 
+                                  key={i} 
+                                  onClick={() => setSelectedFirstAid(i)}
+                                  className={`group border rounded-xl overflow-hidden cursor-pointer transition-all bg-gradient-to-b ${v.gradient} ${
+                                    theme === 'dark' ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-100'
+                                  }`}
+                                >
+                                  <div className="relative aspect-[16/9] overflow-hidden">
+                                    <img 
+                                      src={v.img} 
+                                      alt={item.title} 
+                                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                      referrerPolicy="no-referrer"
+                                    />
+                                    <div className="absolute inset-0 bg-slate-950/20 group-hover:bg-slate-950/10 transition-colors"></div>
+                                    <div className={`absolute bottom-2 left-2 px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider bg-slate-950/80 text-white`}>
+                                      {lang === 'bn' ? 'ক্লিক করুন' : 'Click to View'}
+                                    </div>
+                                  </div>
+                                  <div className="p-4">
+                                    <h5 className={`text-xs font-bold ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>{item.title}</h5>
+                                    <p className={`text-[10px] mt-1 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>{v.desc}</p>
+                                    <div className="flex items-center gap-1 mt-3 text-[10px] font-bold text-blue-500 group-hover:translate-x-1 transition-transform">
+                                      {lang === 'bn' ? 'ধাপগুলো দেখুন' : 'View step-by-step'} <ChevronRight size={12} />
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </motion.div>
+                        ) : (
+                          /* Detailed Step-by-Step Infographic Mode */
+                          <motion.div 
+                            key="detail"
+                            initial={{ opacity: 0, y: -10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 10 }}
+                            className="grid grid-cols-1 md:grid-cols-12 gap-6"
+                          >
+                            {/* Infographic Illustration Panel (Left/Top) */}
+                            <div className="md:col-span-4 space-y-4">
+                              <div className={`border rounded-xl overflow-hidden relative ${
+                                theme === 'dark' ? 'border-slate-800' : 'border-slate-200'
+                              }`}>
+                                <img 
+                                  src={
+                                    selectedFirstAid === 0 ? "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80" :
+                                    selectedFirstAid === 1 ? "https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=600&q=80" :
+                                    selectedFirstAid === 2 ? "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=600&q=80" :
+                                    selectedFirstAid === 3 ? "https://images.unsplash.com/photo-1504813184591-015556c5c47d?auto=format&fit=crop&w=600&q=80" :
+                                    selectedFirstAid === 4 ? "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=600&q=80" :
+                                    "https://images.unsplash.com/photo-1584036561566-baf8f5f1b144?auto=format&fit=crop&w=600&q=80"
+                                  } 
+                                  alt="First Aid Category" 
+                                  className="w-full aspect-square object-cover"
+                                  referrerPolicy="no-referrer"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent flex flex-col justify-end p-4">
+                                  <span className="text-[9px] uppercase font-extrabold text-blue-400 tracking-wider">
+                                    {lang === 'bn' ? 'জরুরি প্রথম চিকিৎসা' : 'First Aid Protocol'}
+                                  </span>
+                                  <h4 className="text-white text-sm font-black mt-1">
+                                    {resourcesData[lang].first_aid[selectedFirstAid].title}
+                                  </h4>
+                                </div>
+                              </div>
+
+                              {/* Crucial "What NOT to Do" warning section */}
+                              <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4">
+                                <div className="flex items-center gap-2 text-rose-500 mb-2">
+                                  <ShieldAlert size={14} />
+                                  <span className="text-[10px] font-bold uppercase tracking-wider">{lang === 'bn' ? 'কখনই যা করবেন না' : 'What NOT to Do'}</span>
+                                </div>
+                                <p className={`text-[10px] leading-relaxed ${theme === 'dark' ? 'text-rose-300/80' : 'text-rose-900/85'}`}>
+                                  {selectedFirstAid === 0 ? (lang === 'bn' ? 'ক্ষতে ময়লা হাত দেবেন না, নোংরা কাপড় দিয়ে বাঁধবেন না।' : 'Never touch wounds with dirty hands or tie them with unhygienic cloths.') :
+                                   selectedFirstAid === 1 ? (lang === 'bn' ? 'পোড়া চামড়ায় বরফ লাগাবেন না, বা ফোস্কা গালাবেন না।' : 'Never apply direct ice to burnt skin, or break the blisters.') :
+                                   selectedFirstAid === 2 ? (lang === 'bn' ? 'ব্যক্তি অচেতন হলে মুখে কোনো খাবার বা পানি দেবেন না।' : 'Never give water or food to a choking victim if they lose consciousness.') :
+                                   selectedFirstAid === 3 ? (lang === 'bn' ? 'মুখ দিয়ে বিষ চুষে বের করার চেষ্টা করবেন না, কার্বলিক এসিড লাগাবেন না।' : 'Never attempt to suck out the venom with your mouth, or apply carbolic acid.') :
+                                   selectedFirstAid === 4 ? (lang === 'bn' ? 'শ্বাস ফিরলে রোগীকে সরাসরি চিৎ করে শুইয়ে রাখবেন না, কাত করে দিন।' : 'Never keep a recovered victim flat on their back, place them in recovery position.') :
+                                   (lang === 'bn' ? 'আক্রান্ত ব্যক্তিকে খালি হাতে স্পর্শ করবেন না যতক্ষণ না বিদ্যুৎ বন্ধ হয়।' : 'Never touch the electrocuted person with bare hands until the power is off.')}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Infographic Sequential Steps (Right/Bottom) */}
+                            <div className="md:col-span-8 space-y-4">
+                              <h5 className={`text-xs font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+                                {lang === 'bn' ? 'ধাপে ধাপে উদ্ধার প্রণালী' : 'Step-by-Step Rescue Sequence'}
+                              </h5>
+                              <div className="space-y-3">
+                                {resourcesData[lang].first_aid[selectedFirstAid].steps.map((step, idx) => (
+                                  <div 
+                                    key={idx} 
+                                    className={`flex gap-4 p-4 rounded-xl border relative transition-all duration-300 ${
+                                      theme === 'dark' 
+                                        ? 'bg-slate-950 border-slate-800/80 hover:border-slate-700' 
+                                        : 'bg-slate-50/50 border-slate-100 hover:border-slate-200 shadow-sm'
+                                    }`}
+                                  >
+                                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                                      <div className={`w-7 h-7 rounded-full flex items-center justify-center font-mono font-black text-xs ${
+                                        idx === 0 
+                                          ? 'bg-emerald-500 text-white ring-4 ring-emerald-500/20' 
+                                          : theme === 'dark' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-700'
+                                      }`}>
+                                        {idx + 1}
+                                      </div>
+                                      {idx < resourcesData[lang].first_aid[selectedFirstAid].steps.length - 1 && (
+                                        <div className={`w-0.5 h-8 border-dashed border-l-2 ${theme === 'dark' ? 'border-slate-800' : 'border-slate-300'}`}></div>
+                                      )}
+                                    </div>
+                                    <div className="pt-0.5">
+                                      <h6 className={`text-xs font-bold ${
+                                        idx === 0 
+                                          ? 'text-emerald-500' 
+                                          : theme === 'dark' ? 'text-slate-200' : 'text-slate-800'
+                                      }`}>
+                                        {idx === 0 ? (lang === 'bn' ? '১ম করণীয় পদক্ষেপ' : 'Immediate First Action') : `${lang === 'bn' ? 'ধাপ' : 'Step'} ${idx + 1}`}
+                                      </h6>
+                                      <p className="text-[10px] text-slate-500 leading-relaxed mt-1">
+                                        {step}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
+                    {/* Nutrition Visual Showcase Section */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className={`border rounded-2xl p-6 ${
+                        theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+                      }`}>
+                        <h4 className={`text-xs font-bold mb-6 uppercase tracking-wider flex items-center gap-2 ${
+                          theme === 'dark' ? 'text-white' : 'text-slate-900'
+                        }`}>
+                          <Utensils size={14} className="text-amber-500" /> {t.nutrition_guide}
+                        </h4>
+                        
+                        {/* Interactive local diet charts */}
+                        <div className="space-y-4">
+                          {resourcesData[lang].nutrition.map((item, i) => {
+                            // Map nutritional values for visualization
+                            const nutritionScores: Record<number, { score: number, color: string }> = {
+                              0: { score: 95, color: "bg-amber-500" }, // Mola Fish (Vitamin A king)
+                              1: { score: 88, color: "bg-rose-500" },  // Lal Shak (Iron powerhouse)
+                              2: { score: 75, color: "bg-emerald-500" }, // Jackfruit (Fiber/Energy)
+                              3: { score: 80, color: "bg-blue-500" }     // Lentils (Dal - Protein)
+                            };
+                            const n = nutritionScores[i] || { score: 70, color: "bg-indigo-500" };
+
+                            return (
+                              <div key={i} className={`p-4 rounded-xl border flex flex-col gap-3 transition-all ${
+                                theme === 'dark' ? 'bg-slate-950 border-slate-800/80 hover:border-slate-800' : 'bg-slate-50 border-slate-100 hover:border-slate-200 shadow-sm'
+                              }`}>
+                                <div className="flex items-center gap-3">
+                                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                                    theme === 'dark' ? 'bg-amber-500/10 text-amber-500' : 'bg-amber-100 text-amber-600'
+                                  }`}>
+                                    <Utensils size={14} />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <h5 className={`text-xs font-bold truncate ${theme === 'dark' ? 'text-slate-200' : 'text-slate-800'}`}>{item.food}</h5>
+                                    <p className="text-[10px] text-slate-500 leading-normal line-clamp-2 mt-0.5">{item.benefits}</p>
+                                  </div>
+                                </div>
+                                {/* Infographic Health Bar */}
+                                <div className="space-y-1">
+                                  <div className="flex justify-between text-[9px] font-bold text-slate-400">
+                                    <span>{lang === 'bn' ? 'পুষ্টি ঘনত্ব সূচক' : 'Nutrient Density Index'}</span>
+                                    <span className={theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}>{n.score}%</span>
+                                  </div>
+                                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${theme === 'dark' ? 'bg-slate-900' : 'bg-slate-200'}`}>
+                                    <motion.div 
+                                      initial={{ width: 0 }}
+                                      animate={{ width: `${n.score}%` }}
+                                      transition={{ duration: 1, delay: i * 0.1 }}
+                                      className={`h-full rounded-full ${n.color}`}
+                                    ></motion.div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Visual Immunization Timeline */}
+                      <div className={`border rounded-2xl p-6 ${
+                        theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+                      }`}>
+                        <h4 className={`text-xs font-bold mb-6 uppercase tracking-wider flex items-center gap-2 ${
+                          theme === 'dark' ? 'text-white' : 'text-slate-900'
+                        }`}>
+                          <Syringe size={14} className="text-blue-500" /> {t.immunization_schedule}
+                        </h4>
+
+                        <div className="relative border-l border-slate-800/15 pl-4 ml-2 space-y-5">
+                          {resourcesData[lang].immunization.map((item, i) => (
+                            <div key={i} className="relative group">
+                              {/* Timeline bullet */}
+                              <div className={`absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full ring-4 transition-all ${
+                                theme === 'dark' 
+                                  ? 'bg-blue-500 ring-slate-900 group-hover:ring-blue-500/20' 
+                                  : 'bg-blue-500 ring-white group-hover:ring-blue-500/20'
+                              }`}></div>
+                              
+                              <div className="flex flex-col gap-1.5">
+                                <span className={`text-[10px] font-bold uppercase tracking-wider ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>
+                                  {item.age}
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {item.vaccines.map((v, j) => (
+                                    <span key={j} className={`text-[10px] px-2 py-0.5 rounded-lg border font-mono font-bold transition-all ${
+                                      theme === 'dark' 
+                                        ? 'bg-blue-500/10 text-blue-400 border-blue-500/20 hover:border-blue-500/40' 
+                                        : 'bg-blue-50 text-blue-600 border-blue-100 hover:border-blue-200'
+                                    }`}>
+                                      {v}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </motion.div>

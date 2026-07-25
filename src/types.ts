@@ -49,3 +49,13 @@ export interface Appointment {
   reason: string;
   doctor_name: string;
 }
+
+export interface Notification {
+  id: number;
+  user_id: string;
+  title: string;
+  message: string;
+  type: 'appointment' | 'prescription' | 'lab' | 'system';
+  is_read: number;
+  created_at: string;
+}

@@ -64,6 +64,16 @@ db.exec(`
     doctor_name TEXT,
     FOREIGN KEY(patient_id) REFERENCES patients(id)
   );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT, -- patient_id or 'doctor'
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    type TEXT, -- 'appointment', 'prescription', 'lab', 'system'
+    is_read INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 // Seed data if empty
@@ -92,6 +102,13 @@ if (rowCount.count === 0) {
   db.prepare("INSERT INTO appointments (patient_id, date, time, reason, doctor_name) VALUES (?, ?, ?, ?, ?)").run(
     "MC-8829-X", "2024-03-10", "10:30 AM", "Annual Physical", "Dr. Sarah Wilson"
   );
+
+  db.prepare("INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)").run(
+    "doctor", "New Appointment", "John Doe scheduled an Annual Physical for March 10th.", "appointment"
+  );
+  db.prepare("INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)").run(
+    "MC-8829-X", "Medication Reminder", "Time to take your Amoxicillin (500mg).", "prescription"
+  );
 }
 
 async function startServer() {
@@ -103,6 +120,16 @@ async function startServer() {
   app.get("/api/patients", (req, res) => {
     const patients = db.prepare("SELECT id, name FROM patients").all();
     res.json(patients);
+  });
+
+  app.get("/api/notifications/:userId", (req, res) => {
+    const notifications = db.prepare("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC").all(req.params.userId);
+    res.json(notifications);
+  });
+
+  app.post("/api/notifications/:userId/read", (req, res) => {
+    db.prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?").run(req.params.userId);
+    res.json({ success: true });
   });
 
   app.get("/api/patient/:id", (req, res) => {
